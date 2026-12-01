@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pip — 3D Plush Configurator</title>
+<meta name="description" content="Interactive 3D plush mascot configurator built with Three.js: rotate, zoom, customize colors, fabric, eyes and accessories, then download a PNG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#fff4e8;--bg2:#ffe1d3;--ink:#3b2a24;--mute:#8a7469;--card:#ffffffd9;--line:#f0dfd4;--accent:#ff6b5b;--r:18px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:radial-gradient(120% 90% at 50% 30%,var(--bg1),var(--bg2));-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;pointer-events:none;z-index:2}
+.brand{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.logo{width:36px;height:36px;border-radius:12px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px;box-shadow:0 6px 16px #ff6b5b55}
+.brand b{font-weight:900;font-size:18px;display:block;line-height:1}
+.brand small{color:var(--mute);font-weight:700;font-size:12px}
+.tools{display:flex;gap:8px;pointer-events:auto}
+.ibtn{border:0;background:var(--card);backdrop-filter:blur(10px);height:40px;min-width:40px;padding:0 12px;border-radius:12px;font:800 13px Nunito,sans-serif;color:var(--ink);cursor:pointer;box-shadow:0 4px 14px #3b2a2414;display:flex;align-items:center;gap:6px}
+.ibtn:hover{transform:translateY(-1px)}
+.ibtn.primary{background:var(--ink);color:#fff}
+#loader{position:fixed;inset:0;display:grid;place-items:center;z-index:5;font-weight:800;color:var(--mute);transition:opacity .5s}
+#loader i{display:block;width:140px;height:6px;border-radius:9px;background:#0001;margin-top:10px;overflow:hidden}
+#loader i span{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+/* panel: bottom sheet on mobile */
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);backdrop-filter:blur(16px);border-radius:24px 24px 0 0;box-shadow:0 -10px 30px #3b2a241a;padding:10px 14px calc(14px + env(safe-area-inset-bottom));max-height:46vh;display:flex;flex-direction:column}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:0;background:transparent;padding:8px 14px;border-radius:999px;font:800 14px Nunito,sans-serif;color:var(--mute);cursor:pointer}
+.tab.on{background:var(--ink);color:#fff}
+.pane{display:none;overflow-y:auto;padding:4px 2px 2px}
+.pane.on{display:block}
+.row{margin-bottom:14px}
+.row>label,.lbl{display:block;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dot{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line),0 3px 8px #0001;cursor:pointer;transition:transform .15s}
+.dot.on{box-shadow:0 0 0 3px var(--ink);transform:scale(1.08)}
+.dot.pick{position:relative;overflow:hidden;background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
+.dot.pick input{position:absolute;inset:-10px;opacity:0;cursor:pointer}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px 8px;font:800 13px Nunito,sans-serif;color:var(--ink);cursor:pointer;text-align:center}
+.chip small{display:block;font-weight:700;color:var(--mute);font-size:11px;margin-top:2px}
+.chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.chip.on small{color:#fff9}
+.tog{display:flex;align-items:center;justify-content:space-between;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-weight:800;cursor:pointer}
+.tog input{display:none}
+.tog .sl{width:42px;height:24px;border-radius:99px;background:#e6d8cf;position:relative;transition:.2s}
+.tog .sl:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px #0003}
+.tog input:checked+.sl{background:var(--accent)}
+.tog input:checked+.sl:after{left:21px}
+.txt{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:800 16px Nunito,sans-serif;color:var(--ink);text-transform:uppercase;outline:none}
+.txt:focus{border-color:var(--ink)}
+.sum{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.sum .price{font-weight:900;font-size:22px}
+.sum .price small{display:block;font-size:11px;color:var(--mute);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;font-size:13px;opacity:0;pointer-events:none;z-index:9;transition:.3s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(46vh + 10px);font-size:12px;font-weight:800;color:var(--mute);background:#fff8;padding:5px 10px;border-radius:99px;z-index:2;pointer-events:none;white-space:nowrap}
+.hide-s{display:none}
+@media (min-width:900px){
+  #panel{left:auto;right:20px;top:84px;bottom:20px;width:360px;border-radius:24px;max-height:none;padding:14px 16px 16px}
+  #stage{right:380px}
+  .hint{bottom:20px;left:calc(50% - 190px)}
+  .hide-s{display:inline}
+}
+body.embed header,body.embed #panel,body.embed .hint{display:none!important}body.embed #stage{right:0!important}body.embed{background:transparent}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loader"><div>Stitching your plush…<i><span id="bar"></span></i></div></div>
+<header>
+  <div class="brand"><div class="logo">P</div><div><b>Pip Studio</b><small>3D plush configurator</small></div></div>
+  <div class="tools">
+    <button class="ibtn" id="rand" title="Surprise me">🎲<span class="hide-s">Surprise</span></button>
+    <button class="ibtn" id="share" title="Copy share link">🔗<span class="hide-s">Share</span></button>
+    <button class="ibtn primary" id="png" title="Download PNG">⬇ <span>PNG</span></button>
+  </div>
+</header>
+<div class="hint">Drag to rotate · pinch / scroll to zoom</div>
+
+<aside id="panel">
+  <nav class="tabs">
+    <button class="tab on" data-t="color">Colors</button>
+    <button class="tab" data-t="fabric">Fabric</button>
+    <button class="tab" data-t="face">Face</button>
+    <button class="tab" data-t="acc">Accessories</button>
+    <button class="tab" data-t="badge">Badge</button>
+  </nav>
+  <section class="pane on" data-p="color">
+    <div class="row"><label>Body</label><div class="sw" data-k="body"></div></div>
+    <div class="row"><label>Tummy &amp; muzzle</label><div class="sw" data-k="accent"></div></div>
+    <div class="row"><label>Quick presets</label><div class="chips" id="presets"></div></div>
+  </section>
+  <section class="pane" data-p="fabric">
+    <div class="row"><label>Fabric type</label><div class="chips" data-k="fabric"></div></div>
+  </section>
+  <section class="pane" data-p="face">
+    <div class="row"><label>Eyes</label><div class="chips" data-k="eyes"></div></div>
+    <label class="tog">Rosy cheeks<input type="checkbox" data-k="cheeks"><span class="sl"></span></label>
+    <div class="row"><label>Cheek color</label><div class="sw" data-k="cheekColor"></div></div>
+  </section>
+  <section class="pane" data-p="acc">
+    <div class="row"><label>Hat</label><div class="chips" data-k="hat"></div></div>
+    <div class="row"><label>Party hat color</label><div class="sw" data-k="hatColor"></div></div>
+    <label class="tog">Knitted scarf<input type="checkbox" data-k="scarf"><span class="sl"></span></label>
+    <div class="row"><label>Scarf color</label><div class="sw" data-k="scarfColor"></div></div>
+    <label class="tog">Round glasses<input type="checkbox" data-k="glasses"><span class="sl"></span></label>
+  </section>
+  <section class="pane" data-p="badge">
+    <label class="tog">Chest badge<input type="checkbox" data-k="badge"><span class="sl"></span></label>
+    <div class="row"><label for="btext">Badge text (max 6)</label><input id="btext" class="txt" maxlength="6" data-k="badgeText"></div>
+    <div class="row"><label>Badge color</label><div class="sw" data-k="badgeColor"></div></div>
+    <div class="row"><label>Text / logo color</label><div class="sw" data-k="badgeInk"></div></div>
+  </section>
+  <div class="sum"><div class="price"><small>Your plush</small><span id="price">$29</span></div><button class="ibtn primary" id="png2">Save snapshot</button></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const EMBED=new URLSearchParams(location.search).has('embed');if(EMBED)document.body.classList.add('embed');
+/* ---------- options ---------- */
+const PAL = {
+  body:['#cc8552','#f2c9a0','#9fd8c4','#b9a5e8','#f7a8b8','#ffd166','#7a8ca8','#3f3a45','#ffffff'],
+  accent:['#fbe1c2','#ffffff','#fff1b8','#ffd3dc','#d9f2ea','#e6dcff'],
+  cheekColor:['#ff7380','#ff9e7a','#e86fb0','#c98bff'],
+  hatColor:['#4089f2','#ff6b5b','#2ec4a6','#ffbf3c','#8c5cf0'],
+  scarfColor:['#e6333f','#2a7de1','#2ec4a6','#ffbf3c','#3b2a24','#ffffff'],
+  badgeColor:['#ffffff','#3b2a24','#ff6b5b','#4089f2','#ffd166'],
+  badgeInk:['#3b2a24','#ffffff','#ff6b5b','#4089f2','#2ec4a6'],
+};
+const FABRICS = {
+  minky:{label:'Minky',sub:'soft & smooth',rough:.92,sheen:1,repeat:[10,6],h:'noise',ns:.35},
+  velvet:{label:'Velvet',sub:'rich sheen',rough:.7,sheen:1,repeat:[1,1],h:null,ns:0,sheenRough:.35},
+  knit:{label:'Knit',sub:'cozy stitches',rough:1,sheen:.5,repeat:[14,10],h:'knit',ns:1.2},
+  cord:{label:'Corduroy',sub:'ribbed',rough:.95,sheen:.8,repeat:[18,1],h:'cord',ns:1},
+};
+const EYES = {round:'Glossy',happy:'Happy',button:'Buttons'};
+const HATS = {none:'None',party:'Party',crown:'Crown'};
+const PRESETS = {
+  'Honey':{body:'#cc8552',accent:'#fbe1c2',fabric:'minky',eyes:'round',hat:'none',scarf:true,scarfColor:'#e6333f'},
+  'Mint':{body:'#9fd8c4',accent:'#ffffff',fabric:'knit',eyes:'happy',hat:'party',hatColor:'#ffbf3c',scarf:false},
+  'Royal':{body:'#b9a5e8',accent:'#fff1b8',fabric:'velvet',eyes:'round',hat:'crown',scarf:false,glasses:false},
+  'Night':{body:'#3f3a45',accent:'#e6dcff',fabric:'cord',eyes:'button',hat:'none',scarf:true,scarfColor:'#ffbf3c',glasses:true},
+};
+const DEFAULT = {body:'#cc8552',accent:'#fbe1c2',fabric:'minky',eyes:'round',cheeks:true,cheekColor:'#ff7380',
+  hat:'none',hatColor:'#4089f2',scarf:true,scarfColor:'#e6333f',glasses:false,badge:true,badgeText:'HELLO',badgeColor:'#ffffff',badgeInk:'#ff6b5b'};
+let S = {...DEFAULT};
+try{ if(location.hash.length>1) Object.assign(S, JSON.parse(decodeURIComponent(atob(location.hash.slice(1))))) }catch(e){}
+
+/* ---------- renderer / scene ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.95;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+scene.environmentIntensity = .55;
+const camera = new THREE.PerspectiveCamera(32,1,.1,100);
+camera.position.set(2.2,2.4,7.2);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0,1.45,0);
+controls.enableDamping = true; controls.enablePan = false;
+controls.minDistance = 3.2; controls.maxDistance = 10;
+controls.minPolarAngle = .35; controls.maxPolarAngle = 1.75;
+controls.autoRotate = true; controls.autoRotateSpeed = .6;
+controls.addEventListener('start',()=>controls.autoRotate=false);
+
+scene.add(new THREE.HemisphereLight('#fff6ee','#e9c9b8',1.1));
+const key = new THREE.DirectionalLight('#fff1e0',2.2); key.position.set(3,5,4); scene.add(key);
+const rim = new THREE.DirectionalLight('#ffd9f0',1.4); rim.position.set(-4,3,-3); scene.add(rim);
+
+// soft contact shadow blob
+{
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(80,40,20,.38)');gr.addColorStop(1,'rgba(80,40,20,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.y=.005;scene.add(m);
+}
+
+/* ---------- procedural fabric normal maps ---------- */
+function heightCanvas(type){
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
+  const img=g.createImageData(N,N),d=img.data;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    let h=.5;
+    if(type==='noise') h=Math.random();
+    if(type==='knit'){const u=(x%32)/32,v=(y%32)/32,col=Math.floor(x/16)%2;const lean=col?u*2-1:1-u*2;h=Math.sin(Math.PI*((u*2)%1))*.6+Math.sin((v+lean*.25)*Math.PI*2)*.4*.5+.3+Math.random()*.1}
+    if(type==='cord'){h=Math.pow(Math.sin(x/N*Math.PI*16),2)*.85+Math.random()*.15}
+    const i=(y*N+x)*4;d[i]=d[i+1]=d[i+2]=h*255;d[i+3]=255;
+  }
+  g.putImageData(img,0,0);return {g,N};
+}
+function normalTex(type){
+  const {g,N}=heightCanvas(type);const src=g.getImageData(0,0,N,N).data;
+  const out=g.createImageData(N,N),o=out.data;const H=(x,y)=>src[(((y+N)%N)*N+((x+N)%N))*4]/255;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const dx=(H(x+1,y)-H(x-1,y))*2,dy=(H(x,y+1)-H(x,y-1))*2;const l=Math.hypot(dx,dy,1);
+    const i=(y*N+x)*4;o[i]=(-dx/l*.5+.5)*255;o[i+1]=(dy/l*.5+.5)*255;o[i+2]=(1/l*.5+.5)*255;o[i+3]=255;
+  }
+  g.putImageData(out,0,0);const t=new THREE.CanvasTexture(g.canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.NoColorSpace;return t;
+}
+const NORMALS = {noise:normalTex('noise'),knit:normalTex('knit'),cord:normalTex('cord')};
+
+/* ---------- load model ---------- */
+const root = new THREE.Group(); scene.add(root);
+const mats = {};           // material name -> shared MeshPhysicalMaterial
+const parts = {};          // group key -> [meshes]
+const FABRIC_MATS = ['Fur','FurAccent'];
+let badge;
+
+new GLTFLoader().load('plush.glb', gltf=>{
+  gltf.scene.traverse(o=>{
+    if(!o.isMesh) return;
+    const src=o.material, n=src.name;
+    if(!mats[n]){
+      const m=new THREE.MeshPhysicalMaterial({color:src.color,roughness:src.roughness,metalness:src.metalness,
+        sheen:src.sheen||0,sheenColor:new THREE.Color('#ffffff'),sheenRoughness:.55,clearcoat:src.clearcoat||0,clearcoatRoughness:.15});
+      if(n==='Gold'){m.envMapIntensity=1.6;m.roughness=.28}
+      mats[n]=m;
+    }
+    o.material=mats[n];
+    const k=o.name.startsWith('Eyes')?o.name.split('_')[0]:o.name.split('_')[0].replace(/(L|R)$/,'');
+    (parts[k]=parts[k]||[]).push(o);
+  });
+  root.add(gltf.scene);
+  buildBadge();
+  applyAll(true);
+  buildUI();
+  window.__ready=true;
+  const L=document.getElementById('loader');L.style.opacity=0;setTimeout(()=>L.remove(),500);
+  if(!EMBED) gsap.from(root.scale,{x:.6,y:.6,z:.6,duration:1.1,ease:'elastic.out(1,.5)'});
+},e=>{ if(e.total) document.getElementById('bar').style.width=(e.loaded/e.total*100)+'%' });
+
+/* ---------- badge (canvas texture, live text) ---------- */
+const bCanvas=document.createElement('canvas');bCanvas.width=bCanvas.height=256;
+const bTex=new THREE.CanvasTexture(bCanvas);bTex.colorSpace=THREE.SRGBColorSpace;bTex.anisotropy=4;
+function drawBadge(){
+  const g=bCanvas.getContext('2d');g.clearRect(0,0,256,256);
+  g.fillStyle=S.badgeColor;g.beginPath();g.arc(128,128,128,0,7);g.fill();
+  g.strokeStyle=S.badgeInk;g.lineWidth=8;g.setLineDash([14,10]);g.beginPath();g.arc(128,128,108,0,7);g.stroke();g.setLineDash([]);
+  g.fillStyle=S.badgeInk;g.font='900 34px Nunito, sans-serif';g.textAlign='center';
+  // tiny heart logo
+  g.beginPath();g.moveTo(128,92);g.bezierCurveTo(128,72,98,70,98,90);g.bezierCurveTo(98,106,128,118,128,124);g.bezierCurveTo(128,118,158,106,158,90);g.bezierCurveTo(158,70,128,72,128,92);g.fill();
+  const t=(S.badgeText||'').toUpperCase().slice(0,6);let fs=t.length>4?44:56;g.font=`900 ${fs}px Nunito, sans-serif`;
+  g.fillText(t,128,178);bTex.needsUpdate=true;
+}
+function buildBadge(){
+  badge=new THREE.Group();
+  const rimM=mats.Gold||new THREE.MeshStandardMaterial({color:'#ffc24d',metalness:1,roughness:.3});
+  const rimMesh=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.04,48),rimM);rimMesh.rotation.x=Math.PI/2;
+  const face=new THREE.Mesh(new THREE.CircleGeometry(.18,48),new THREE.MeshStandardMaterial({map:bTex,roughness:.45}));face.position.z=.021;
+  badge.add(rimMesh,face);
+  const p=new THREE.Vector3(.33,1.12,.62);
+  const n=new THREE.Vector3(p.x/.5776,(p.y-.95)/.64,p.z/.4624).normalize();
+  badge.position.copy(p).addScaledVector(n,.02);badge.lookAt(badge.position.clone().add(n));
+  root.add(badge);parts.Badge=[badge];
+}
+
+/* ---------- apply state ---------- */
+function tweenColor(m,hex,inst){ const c=new THREE.Color(hex); if(inst){m.color.copy(c);return}
+  gsap.to(m.color,{r:c.r,g:c.g,b:c.b,duration:.6,ease:'power2.out'}) }
+function show(key,on,inst){
+  (parts[key]||[]).forEach(o=>{
+    const s0=o.userData.s0=o.userData.s0||o.scale.clone();
+    if(inst){o.visible=on;o.scale.copy(s0);return}
+    if(on){o.visible=true;gsap.fromTo(o.scale,{x:0,y:0,z:0},{x:s0.x,y:s0.y,z:s0.z,duration:.7,ease:'back.out(2.2)'})}
+    else gsap.to(o.scale,{x:0,y:0,z:0,duration:.25,ease:'power2.in',onComplete:()=>o.visible=false});
+  });
+}
+function setFabric(id){
+  const f=FABRICS[id];
+  FABRIC_MATS.forEach(n=>{const m=mats[n];if(!m)return;
+    m.normalMap=f.h?NORMALS[f.h].clone():null;
+    if(m.normalMap){m.normalMap.repeat.set(...f.repeat);m.normalMap.needsUpdate=true;m.normalScale.set(f.ns,f.ns)}
+    m.sheenRoughness=f.sheenRough??.55;m.needsUpdate=true;
+    gsap.to(m,{roughness:f.rough,sheen:f.sheen,duration:.5});
+  });
+}
+let prev={};
+function applyAll(inst=false){
+  tweenColor(mats.Fur,S.body,inst);tweenColor(mats.FurAccent,S.accent,inst);
+  tweenColor(mats.Cheek,S.cheekColor,inst);tweenColor(mats.Hat,S.hatColor,inst);tweenColor(mats.Scarf,S.scarfColor,inst);
+  mats.Fur.sheenColor.set(S.body).lerp(new THREE.Color('#fff'),.3);
+  mats.FurAccent.sheenColor.set(S.accent).lerp(new THREE.Color('#fff'),.35);
+  if(inst||prev.fabric!==S.fabric) setFabric(S.fabric);
+  const vis={EyesRound:S.eyes==='round',EyesHappy:S.eyes==='happy',EyesButton:S.eyes==='button',
+    HatParty:S.hat==='party',Crown:S.hat==='crown',Scarf:S.scarf,Glasses:S.glasses,Cheek:S.cheeks,Badge:S.badge};
+  for(const k in vis){ const was=prev.vis?.[k]; if(inst||was!==vis[k]) show(k,vis[k],inst) }
+  drawBadge();
+  if(!inst && prev.vis) squish();
+  prev={...S,vis};
+  updatePrice();
+}
+function squish(){ gsap.fromTo(root.scale,{x:1.06,y:.93,z:1.06},{x:1,y:1,z:1,duration:.8,ease:'elastic.out(1,.35)',overwrite:true}) }
+function updatePrice(){
+  let p=29;if(S.fabric==='velvet')p+=6;if(S.fabric==='knit')p+=4;if(S.fabric==='cord')p+=3;
+  if(S.hat!=='none')p+=5;if(S.scarf)p+=4;if(S.glasses)p+=3;if(S.badge)p+=2;
+  document.getElementById('price').textContent='$'+p;
+}
+
+/* ---------- UI ---------- */
+function set(k,v){S[k]=v;applyAll();syncUI()}
+function buildUI(){
+  document.querySelectorAll('.sw[data-k]').forEach(el=>{
+    const k=el.dataset.k;
+    PAL[k].forEach(c=>{const b=document.createElement('button');b.className='dot';b.style.background=c;b.dataset.v=c;b.title=c;b.onclick=()=>set(k,c);el.appendChild(b)});
+    const p=document.createElement('label');p.className='dot pick';p.title='Custom color';
+    const i=document.createElement('input');i.type='color';i.oninput=()=>set(k,i.value);p.appendChild(i);el.appendChild(p);
+  });
+  const chips=(k,obj,subs)=>{const el=document.querySelector(`.chips[data-k="${k}"]`);
+    for(const id in obj){const b=document.createElement('button');b.className='chip';b.dataset.v=id;
+      const o=obj[id];b.innerHTML=typeof o==='string'?o:o.label+`<small>${o.sub}</small>`;b.onclick=()=>set(k,id);el.appendChild(b)}};
+  chips('fabric',FABRICS);chips('eyes',EYES);chips('hat',HATS);
+  const pe=document.getElementById('presets');
+  for(const n in PRESETS){const b=document.createElement('button');b.className='chip';b.textContent=n;
+    b.onclick=()=>{S={...S,glasses:false,...PRESETS[n]};applyAll();syncUI()};pe.appendChild(b)}
+  document.querySelectorAll('input[type=checkbox][data-k]').forEach(i=>i.onchange=()=>set(i.dataset.k,i.checked));
+  const bt=document.getElementById('btext');bt.oninput=()=>{S.badgeText=bt.value;drawBadge()};
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+    document.querySelectorAll('.tab,.pane').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');document.querySelector(`.pane[data-p="${t.dataset.t}"]`).classList.add('on');
+    focusOn(t.dataset.t);
+  });
+  syncUI();
+}
+function syncUI(){
+  document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k,v=S[k];
+    if(el.classList.contains('sw')||el.classList.contains('chips')) el.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+    else if(el.type==='checkbox') el.checked=!!v;
+    else if(el.classList.contains('txt')&&document.activeElement!==el) el.value=v;
+  });
+}
+// camera focus per tab
+const VIEWS={color:[[2.2,2.4,7.2],[0,1.45,0]],fabric:[[1.6,1.9,4.6],[0,1.2,0]],face:[[0.6,2.3,4.2],[0,2.0,0]],acc:[[2.4,3,6.2],[0,1.8,0]],badge:[[1.2,1.4,3.8],[.25,1.15,0]]};
+function focusOn(t,inst){let [p,tg]=VIEWS[t];controls.autoRotate=false;
+  if(innerWidth<900&&!EMBED){const k=1.65;p=p.map((v,i)=>tg[i]+(v-tg[i])*k);tg=[tg[0],tg[1]-.75,tg[2]];p[1]-=.75}
+  if(inst){camera.position.set(...p);controls.target.set(...tg);controls.autoRotate=true;return}
+  gsap.to(camera.position,{x:p[0],y:p[1],z:p[2],duration:1.1,ease:'power3.inOut'});
+  gsap.to(controls.target,{x:tg[0],y:tg[1],z:tg[2],duration:1.1,ease:'power3.inOut'})}
+
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+document.getElementById('rand').onclick=()=>{
+  S={...S,body:pick(PAL.body),accent:pick(PAL.accent),fabric:pick(Object.keys(FABRICS)),eyes:pick(Object.keys(EYES)),
+    hat:pick(Object.keys(HATS)),hatColor:pick(PAL.hatColor),scarf:Math.random()>.4,scarfColor:pick(PAL.scarfColor),glasses:Math.random()>.7,cheeks:Math.random()>.3};
+  applyAll();syncUI();
+};
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)}
+document.getElementById('share').onclick=async()=>{
+  const url=location.href.split('#')[0]+'#'+btoa(encodeURIComponent(JSON.stringify(S)));history.replaceState(null,'',url);
+  try{await navigator.clipboard.writeText(url);toast('Link copied — share your plush!')}catch(e){toast('Link is in the address bar')}
+};
+function snapshot(){
+  renderer.render(scene,camera);const src=renderer.domElement,w=src.width,h=src.height;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(w/2,h*.35,0,w/2,h*.4,Math.max(w,h)*.8);gr.addColorStop(0,'#fff4e8');gr.addColorStop(1,'#ffd9c8');
+  g.fillStyle=gr;g.fillRect(0,0,w,h);g.drawImage(src,0,0);
+  g.fillStyle='#3b2a2499';g.font=`800 ${Math.round(h*.025)}px Nunito, sans-serif`;g.fillText('Pip Studio · my custom plush',h*.03,h*.96);
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-plush.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+  toast('Snapshot saved');
+}
+document.getElementById('png').onclick=snapshot;document.getElementById('png2').onclick=snapshot;
+
+/* ---------- loop ---------- */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;
+  camera.fov=w<600?40:32;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();focusOn('color',true);if(EMBED){controls.autoRotate=false;window.__ready=false}
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const t=clock.getElapsedTime();
+  root.rotation.z=Math.sin(t*1.3)*.015;root.position.y=Math.abs(Math.sin(t*1.3))*.02;
+  controls.update();renderer.render(scene,camera);
+});
+window.__plush={S,set,scene,camera,controls,snapshot};
+</script>
+</body>
+</html>
